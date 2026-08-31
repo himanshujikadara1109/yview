@@ -174,11 +174,28 @@ function registerIpcHandlers(initialAppSettings: AppSettings) {
 
   ipcMain.handle('mbc-fetch-free-proxies', async () => {
     try {
-      const res = await fetch('https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=all&ssl=all&anonymity=all')
-      const text = await res.text()
-      return text.split('\n').map((l) => l.trim()).filter(Boolean)
+      const httpUrl = 'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt'
+      const socksUrl = 'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt'
+
+      const [httpRes, socksRes] = await Promise.all([
+        fetch(httpUrl).then((r) => r.text()).catch(() => ''),
+        fetch(socksUrl).then((r) => r.text()).catch(() => '')
+      ])
+
+      const httpProxies = httpRes
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+
+      const socksProxies = socksRes
+        .split('\n')
+        .map((l) => `socks5://${l.trim()}`)
+        .filter((l) => l !== 'socks5://')
+
+      const combined = [...httpProxies, ...socksProxies].sort(() => Math.random() - 0.5)
+      return combined
     } catch (e) {
-      console.error('Failed to fetch free proxies:', e)
+      console.error('Failed to fetch free proxies from GitHub:', e)
       return []
     }
   })
